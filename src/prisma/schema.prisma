@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ၁။ ရှယ်ယာရှင်များ Table
+model Shareholder {
+  id           String   @id @default(cuid())
+  name         String
+  nrcOrPhone   String?  // Link နှိပ်ဝင်ရင် ထပ်စစ်ဆေးရန် (Optional)
+  shareCount   Int      // ပိုင်ဆိုင်သည့် ရှယ်ယာအစု (ဥပမာ - 10 စုဆို 10 မဲရမည်)
+  voteToken    String   @unique @default(uuid()) // တစ်ယောက်ချင်းစီ ပို့ပေးမည့် လျှို့ဝှက် Link Token
+  hasVoted     Boolean  @default(false) // မဲပေးပြီး/မပြီး စစ်ဆေးရန်
+  votedAt      DateTime?
+  createdAt    DateTime @default(now())
+
+  votes        Vote[]
+}
+
+// ၂။ BOD ကိုယ်စားလှယ်လောင်းများ Table
+model Candidate {
+  id          String   @id @default(cuid())
+  name        String
+  position    String   @default("Board of Director")
+  bio         String?
+  photoUrl    String?
+  createdAt   DateTime @default(now())
+
+  votes       Vote[]
+}
+
+// ၃။ မဲမှတ်တမ်း Table (ရှယ်ယာအလေးချိန်ဖြင့် သိမ်းဆည်းမည်)
+model Vote {
+  id            String      @id @default(cuid())
+  shareholderId String
+  candidateId   String
+  voteWeight    Int         // ထည့်လိုက်သည့် မဲအရေအတွက် (Share Count ပေါ်မူတည်၍)
+  createdAt     DateTime    @default(now())
+
+  shareholder   Shareholder @relation(fields: [shareholderId], references: [id])
+  candidate     Candidate   @relation(fields: [candidateId], references: [id])
+
+  // ရှယ်ယာရှင် တစ်ယောက်တည်းက Candidate တစ်ယောက်တည်းကို မဲထပ်မပေးနိုင်အောင် တားဆီးခြင်း
+  @@unique([shareholderId, candidateId])
+}
