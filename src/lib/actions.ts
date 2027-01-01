@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from './supabase';
 
-// ၁။ Admin Login ဝင်ခြင်း
 export async function adminLogin(formData: FormData) {
 	const password = formData.get('password') as string;
 
@@ -15,7 +14,7 @@ export async function adminLogin(formData: FormData) {
 			httpOnly: true,
 			secure: process.env.NODE_ENV === 'production',
 			path: '/',
-			maxAge: 60 * 60 * 24, // ၁ ရက် သက်တမ်း
+			maxAge: 60 * 60 * 24,
 		});
 		redirect('/dashboard');
 	} else {
@@ -23,14 +22,12 @@ export async function adminLogin(formData: FormData) {
 	}
 }
 
-// ၂။ Admin Logout ထွက်ခြင်း
 export async function adminLogout() {
 	const cookieStore = await cookies();
 	cookieStore.delete('admin_session');
 	redirect('/login');
 }
 
-// ၃။ BOD ကိုယ်စားလှယ်လောင်း အသစ်ထည့်ခြင်း
 export async function addCandidate(formData: FormData) {
 	const name = formData.get('name') as string;
 	const position = (formData.get('position') as string) || 'Board of Director';
@@ -58,7 +55,6 @@ export async function addCandidate(formData: FormData) {
 	revalidatePath('/dashboard');
 }
 
-// ၄။ ရှယ်ယာရှင် အသစ်ထည့်ခြင်း (Unique Token အလိုအလျောက် ထွက်မည်)
 export async function addShareholder(formData: FormData) {
 	const name = formData.get('name') as string;
 	const nrc_or_phone = formData.get('nrc_or_phone') as string;
@@ -76,12 +72,10 @@ export async function addShareholder(formData: FormData) {
 	revalidatePath('/dashboard');
 }
 
-// ၅။ ရှယ်ယာရှင် မဲပေးခြင်း (Share-weighted Voting Logic)
 export async function submitVotes(
 	token: string,
 	allocations: Record<string, number>,
 ) {
-	// ရှယ်ယာရှင်ကို Token ဖြင့် ပြန်စစ်ဆေးခြင်း
 	const { data: shareholder, error: shError } = await supabaseAdmin
 		.from('shareholders')
 		.select('*')
@@ -96,7 +90,6 @@ export async function submitVotes(
 		return { error: 'သင်သည် မဲပေးပြီးသား ဖြစ်ပါသည်' };
 	}
 
-	// စုစုပေါင်း ပေးလိုက်သည့် မဲအရေအတွက်သည် ပိုင်ဆိုင်သော ရှယ်ယာအစုထက် မကျော်ရပါ
 	const voteEntries = Object.entries(allocations).filter(
 		([_, weight]) => weight > 0,
 	);
@@ -121,7 +114,6 @@ export async function submitVotes(
 		};
 	}
 
-	// Votes table ထဲသို့ ထည့်သွင်းရန် ပြင်ဆင်ခြင်း
 	const rowsToInsert = voteEntries.map(([candidateId, weight]) => ({
 		shareholder_id: shareholder.id,
 		candidate_id: candidateId,
@@ -136,7 +128,6 @@ export async function submitVotes(
 		return { error: 'မဲထည့်သွင်းရာတွင် အမှားအယွင်း ဖြစ်ပေါ်ပါသည်' };
 	}
 
-	// ရှယ်ယာရှင်ကို မဲပေးပြီးကြောင်း မှတ်သားခြင်း (Link ပြန်သုံးမရအောင် ပိတ်ခြင်း)
 	await supabaseAdmin
 		.from('shareholders')
 		.update({ has_voted: true, voted_at: new Date().toISOString() })

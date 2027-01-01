@@ -12,7 +12,6 @@ export function CopyLinkButton({ token }: { token: string }) {
 		await navigator.clipboard.writeText(fullUrl);
 		setCopied(true);
 
-		// ၂ စက္ကန့်ကြာရင် မူလခလုတ်စာသား ပြန်ပြောင်းမည်
 		setTimeout(() => {
 			setCopied(false);
 		}, 2000);

@@ -36,7 +36,6 @@ export default function VotingForm({
 		setAllocations((prev) => ({ ...prev, [candidateId]: cleanValue }));
 	}
 
-	// မဲအကုန်လုံး တစ်ယောက်တည်းကို ပုံပေးချင်ရင် နှိပ်ရန် ခလုတ်
 	function giveAllVotes(candidateId: string) {
 		setAllocations({ [candidateId]: maxVotes });
 	}

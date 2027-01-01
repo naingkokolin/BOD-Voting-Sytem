@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { adminLogout } from '@/lib/actions';
 
-// Next.js 16 တွင် cookies() ကို layout ၌ တိုက်ရိုက်စစ်ဆေးခွင့်ပြုရန် ထည့်ရမည့် စာကြောင်း
 export const instant = false;
 
 export default async function AdminLayout({
