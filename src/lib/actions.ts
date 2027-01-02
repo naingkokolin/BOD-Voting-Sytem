@@ -72,6 +72,72 @@ export async function addShareholder(formData: FormData) {
 	revalidatePath('/dashboard');
 }
 
+// export async function submitVotes(
+// 	token: string,
+// 	allocations: Record<string, number>,
+// ) {
+// 	const { data: shareholder, error: shError } = await supabaseAdmin
+// 		.from('shareholders')
+// 		.select('*')
+// 		.eq('vote_token', token)
+// 		.single();
+
+// 	if (shError || !shareholder) {
+// 		return { error: 'မဲပေးခွင့် Link မှားယွင်းနေပါသည်' };
+// 	}
+
+// 	if (shareholder.has_voted) {
+// 		return { error: 'သင်သည် မဲပေးပြီးသား ဖြစ်ပါသည်' };
+// 	}
+
+// 	const voteEntries = Object.entries(allocations).filter(
+// 		([_, weight]) => weight > 0,
+// 	);
+// 	const totalUsedVotes = voteEntries.reduce(
+// 		(sum, [_, weight]) => sum + weight,
+// 		0,
+// 	);
+
+// 	if (totalUsedVotes === 0) {
+// 		return { error: 'အနည်းဆုံး ၁ မဲ ပေးရပါမည်' };
+// 	}
+
+// 	if (totalUsedVotes > shareholder.share_count) {
+// 		return {
+// 			error: `သင်ပိုင်ဆိုင်သော ရှယ်ယာ (${shareholder.share_count}) မဲထက် ပိုပေး၍ မရပါ`,
+// 		};
+// 	}
+
+// 	if (totalUsedVotes !== shareholder.share_count) {
+// 		return {
+// 			error: `သင်ပိုင်ဆိုင်သော မဲ (${shareholder.share_count}) မဲလုံးကို အပြည့်အဝ ပေးရပါမည်`,
+// 		};
+// 	}
+
+// 	const rowsToInsert = voteEntries.map(([candidateId, weight]) => ({
+// 		shareholder_id: shareholder.id,
+// 		candidate_id: candidateId,
+// 		vote_weight: weight,
+// 	}));
+
+// 	const { error: voteError } = await supabaseAdmin
+// 		.from('votes')
+// 		.insert(rowsToInsert);
+
+// 	if (voteError) {
+// 		return { error: 'မဲထည့်သွင်းရာတွင် အမှားအယွင်း ဖြစ်ပေါ်ပါသည်' };
+// 	}
+
+// 	await supabaseAdmin
+// 		.from('shareholders')
+// 		.update({ has_voted: true, voted_at: new Date().toISOString() })
+// 		.eq('id', shareholder.id);
+
+// 	revalidatePath(`/vote/${token}`);
+// 	revalidatePath('/dashboard');
+// 	return { success: true };
+// }
+
 export async function submitVotes(
 	token: string,
 	allocations: Record<string, number>,
@@ -90,6 +156,13 @@ export async function submitVotes(
 		return { error: 'သင်သည် မဲပေးပြီးသား ဖြစ်ပါသည်' };
 	}
 
+	// အနုတ်ဂဏန်း သို့မဟုတ် ဒသမဂဏန်းများ ပါဝင်ခြင်း ရှိ/မရှိ စစ်ဆေးခြင်း
+	for (const weight of Object.values(allocations)) {
+		if (!Number.isInteger(weight) || weight < 0) {
+			return { error: 'မဲအရေအတွက် မှားယွင်းနေပါသည်' };
+		}
+	}
+
 	const voteEntries = Object.entries(allocations).filter(
 		([_, weight]) => weight > 0,
 	);
@@ -98,16 +171,7 @@ export async function submitVotes(
 		0,
 	);
 
-	if (totalUsedVotes === 0) {
-		return { error: 'အနည်းဆုံး ၁ မဲ ပေးရပါမည်' };
-	}
-
-	if (totalUsedVotes > shareholder.share_count) {
-		return {
-			error: `သင်ပိုင်ဆိုင်သော ရှယ်ယာ (${shareholder.share_count}) မဲထက် ပိုပေး၍ မရပါ`,
-		};
-	}
-
+	// ပိုင်ဆိုင်သော မဲအားလုံး အတိအကျ (အတိုးအလျှော့မရှိ) ပေးမှသာ လက်ခံမည်
 	if (totalUsedVotes !== shareholder.share_count) {
 		return {
 			error: `သင်ပိုင်ဆိုင်သော မဲ (${shareholder.share_count}) မဲလုံးကို အပြည့်အဝ ပေးရပါမည်`,
