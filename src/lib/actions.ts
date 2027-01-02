@@ -156,7 +156,6 @@ export async function submitVotes(
 		return { error: 'သင်သည် မဲပေးပြီးသား ဖြစ်ပါသည်' };
 	}
 
-	// အနုတ်ဂဏန်း သို့မဟုတ် ဒသမဂဏန်းများ ပါဝင်ခြင်း ရှိ/မရှိ စစ်ဆေးခြင်း
 	for (const weight of Object.values(allocations)) {
 		if (!Number.isInteger(weight) || weight < 0) {
 			return { error: 'မဲအရေအတွက် မှားယွင်းနေပါသည်' };
@@ -171,7 +170,6 @@ export async function submitVotes(
 		0,
 	);
 
-	// ပိုင်ဆိုင်သော မဲအားလုံး အတိအကျ (အတိုးအလျှော့မရှိ) ပေးမှသာ လက်ခံမည်
 	if (totalUsedVotes !== shareholder.share_count) {
 		return {
 			error: `သင်ပိုင်ဆိုင်သော မဲ (${shareholder.share_count}) မဲလုံးကို အပြည့်အဝ ပေးရပါမည်`,
