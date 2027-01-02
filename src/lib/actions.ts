@@ -16,7 +16,8 @@ export async function adminLogin(formData: FormData) {
 			path: '/',
 			maxAge: 60 * 60 * 24,
 		});
-		redirect('/dashboard');
+		// redirect('/dashboard');
+		return { success: true };
 	} else {
 		return { error: 'Password မှားယွင်းနေပါသည်' };
 	}
@@ -142,6 +143,16 @@ export async function submitVotes(
 	token: string,
 	allocations: Record<string, number>,
 ) {
+	const election = await getElectionStatus();
+	if (election.status === 'not_started') {
+		return {
+			error: 'မဲပေးခြင်း မစတင်ရသေးပါ။ Admin မှ စတင်သည်အထိ စောင့်ဆိုင်းပေးပါ။',
+		};
+	}
+	if (election.status === 'stopped') {
+		return { error: 'မဲပေးချိန် ပြီးဆုံးသွားပြီ ဖြစ်ပါသည်။' };
+	}
+
 	const { data: shareholder, error: shError } = await supabaseAdmin
 		.from('shareholders')
 		.select('*')
@@ -196,6 +207,129 @@ export async function submitVotes(
 		.eq('id', shareholder.id);
 
 	revalidatePath(`/vote/${token}`);
+	revalidatePath('/dashboard');
+	return { success: true };
+}
+
+//////////
+
+// ၆။ လက်ရှိ ရွေးကောက်ပွဲ အခြေအနေ စစ်ဆေးခြင်း (Timer ကုန်သွားရင် အလိုအလျောက် Stopped ပြောင်းပေးမည်)
+export async function getElectionStatus() {
+	try {
+		const { data: settings, error } = await supabaseAdmin
+			.from('election_settings')
+			.select('*')
+			.eq('id', 1)
+			.single();
+
+		if (error || !settings) {
+			return {
+				status: 'not_started' as const,
+				stop_mode: 'manual' as const,
+				end_time: null,
+			};
+		}
+
+		if (
+			settings.status === 'active' &&
+			settings.stop_mode === 'timer' &&
+			settings.end_time
+		) {
+			const now = new Date();
+			const endTime = new Date(settings.end_time);
+			if (now >= endTime) {
+				await supabaseAdmin
+					.from('election_settings')
+					.update({ status: 'stopped', updated_at: now.toISOString() })
+					.eq('id', 1);
+
+				return { ...settings, status: 'stopped' as const };
+			}
+		}
+
+		return settings;
+	} catch (err) {
+		console.error('Election status error:', err);
+		return {
+			status: 'not_started' as const,
+			stop_mode: 'manual' as const,
+			end_time: null,
+		};
+	}
+}
+
+// ၇။ Admin မှ မဲပေးခြင်း စတင်ခြင်း (Manual သို့မဟုတ် Timer)
+export async function startVoting(
+	stopMode: 'manual' | 'timer',
+	durationMinutes?: number,
+) {
+	const cookieStore = await cookies();
+	if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+		return { error: 'Admin ဝင်ခွင့် မရှိပါ' };
+	}
+
+	const now = new Date();
+	let endTime: string | null = null;
+
+	if (stopMode === 'timer') {
+		if (!durationMinutes || durationMinutes <= 0) {
+			return { error: 'မိနစ် အရေအတွက် မှန်ကန်စွာ ထည့်ပါ' };
+		}
+		const end = new Date(now.getTime() + durationMinutes * 60 * 1000);
+		endTime = end.toISOString();
+	}
+
+	await supabaseAdmin
+		.from('election_settings')
+		.update({
+			status: 'active',
+			stop_mode: stopMode,
+			started_at: now.toISOString(), // စတင်သည့် အချိန်ကို မှတ်သားမည်
+			end_time: endTime,
+			updated_at: now.toISOString(),
+		})
+		.eq('id', 1);
+
+	revalidatePath('/dashboard');
+	revalidatePath('/dashboard/report');
+	return { success: true };
+}
+
+// ၈။ Admin မှ မဲပေးခြင်းကို ရပ်တန့်ခြင်း (Manual Stop)
+export async function stopVoting() {
+	const cookieStore = await cookies();
+	if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+		return { error: 'Admin ဝင်ခွင့် မရှိပါ' };
+	}
+
+	await supabaseAdmin
+		.from('election_settings')
+		.update({
+			status: 'stopped',
+			updated_at: new Date().toISOString(),
+		})
+		.eq('id', 1);
+
+	revalidatePath('/dashboard');
+	return { success: true };
+}
+
+// ၉။ Admin မှ ရွေးကောက်ပွဲ အခြေအနေကို "မစတင်ရသေးပါ" သို့ ပြန်လည်သတ်မှတ်ခြင်း (Reset)
+export async function resetVotingStatus() {
+	const cookieStore = await cookies();
+	if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+		return { error: 'Admin ဝင်ခွင့် မရှိပါ' };
+	}
+
+	await supabaseAdmin
+		.from('election_settings')
+		.update({
+			status: 'not_started',
+			end_time: null,
+			updated_at: new Date().toISOString(),
+		})
+		.eq('id', 1);
+
 	revalidatePath('/dashboard');
 	return { success: true };
 }
